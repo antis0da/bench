@@ -1,0 +1,109 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "HTTP req duration p95",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(k6_http_req_duration[$__rate_interval])))",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP requests per second",
+      "targets": [
+        {
+          "expr": "sum(rate(k6_http_reqs[1m]))",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Active VUs",
+      "targets": [
+        {
+          "expr": "avg(k6_vus)",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Browser LCP p90",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.90, sum(rate(k6_browser_web_vital_lcp[$__rate_interval])))",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Browser CLS p90",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.90, sum(rate(k6_browser_web_vital_cls[$__rate_interval])))",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 32
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Browser TTFB p90",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.90, sum by (le) (rate(k6_browser_web_vital_ttfb_bucket[1m])))",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 40
+      }
+    }
+  ],
+  "schemaVersion": 38,
+  "style": "dark",
+  "title": "K6 \u2013 Quick Overview",
+  "uid": "k6-quick-overview",
+  "version": 1
+}

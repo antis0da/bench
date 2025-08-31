@@ -1,0 +1,24 @@
+pre-commit:
+  parallel: true
+  commands:
+    prettier:
+      glob: "**/*.{js,ts,jsx,tsx,json,jsonc,json5,yml,yaml,md}"
+      run: pnpm exec prettier --write {staged_files}
+      stage_fixed: true
+    eslint:
+      glob: "**/*.{js,ts,mjs,cjs,jsx,tsx}"
+      exclude: "node_modules|dist|grafana/|prometheus/|projects/.*/k6/(results|artifacts)/"
+      run: pnpm exec eslint --max-warnings=0 --fix {staged_files}
+      stage_fixed: true
+
+pre-push:
+  parallel: false
+  commands:
+    format-check:
+      run: pnpm run format:check
+    lint:
+      run: pnpm run lint
+    validate:
+      run: pnpm run validate
+    typecheck:
+      run: pnpm run typecheck
