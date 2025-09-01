@@ -6,13 +6,18 @@
   "panels": [
     {
       "type": "timeseries",
-      "title": "HTTP req duration p95",
+      "title": "HTTP req duration p95 (native hist)",
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum(rate(k6_http_req_duration[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum(rate(k6_http_req_duration_seconds[15s])))",
           "refId": "A"
         }
       ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        }
+      },
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -25,7 +30,7 @@
       "title": "HTTP requests per second",
       "targets": [
         {
-          "expr": "sum(rate(k6_http_reqs[1m]))",
+          "expr": "increase(k6_http_reqs_total[15s]) / 15",
           "refId": "A"
         }
       ],
@@ -38,10 +43,10 @@
     },
     {
       "type": "timeseries",
-      "title": "Active VUs",
+      "title": "Active VUs (max over 15s)",
       "targets": [
         {
-          "expr": "avg(k6_vus)",
+          "expr": "max_over_time(k6_vus[15s])",
           "refId": "A"
         }
       ],
@@ -54,13 +59,18 @@
     },
     {
       "type": "timeseries",
-      "title": "Browser LCP p90",
+      "title": "Browser LCP p90 (native hist)",
       "targets": [
         {
-          "expr": "histogram_quantile(0.90, sum(rate(k6_browser_web_vital_lcp[$__rate_interval])))",
+          "expr": "histogram_quantile(0.90, sum(rate(k6_browser_web_vital_lcp_seconds[15s])))",
           "refId": "A"
         }
       ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        }
+      },
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -70,13 +80,18 @@
     },
     {
       "type": "timeseries",
-      "title": "Browser CLS p90",
+      "title": "Browser CLS p90 (native hist)",
       "targets": [
         {
-          "expr": "histogram_quantile(0.90, sum(rate(k6_browser_web_vital_cls[$__rate_interval])))",
+          "expr": "histogram_quantile(0.90, sum(rate(k6_browser_web_vital_cls_score[15s])))",
           "refId": "A"
         }
       ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -86,24 +101,61 @@
     },
     {
       "type": "timeseries",
-      "title": "Browser TTFB p90",
+      "title": "Browser TTFB p90 (native hist)",
       "targets": [
         {
-          "expr": "histogram_quantile(0.90, sum by (le) (rate(k6_browser_web_vital_ttfb_bucket[1m])))",
+          "expr": "histogram_quantile(0.90, sum(rate(k6_browser_web_vital_ttfb_seconds[15s])))",
           "refId": "A"
         }
       ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        }
+      },
       "gridPos": {
         "h": 8,
         "w": 24,
         "x": 0,
         "y": 40
       }
+    },
+    {
+      "type": "timeseries",
+      "title": "DB latency p90 (k6_sim_db_latency_ms, native hist)",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.90, sum(rate(k6_sim_db_latency_ms[15s])))",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 48
+      }
     }
   ],
   "schemaVersion": 38,
   "style": "dark",
-  "title": "K6 \u2013 Quick Overview",
-  "uid": "k6-quick-overview",
+  "tags": ["k6", "native-hist", "no-fallbacks"],
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "title": "K6 \u2013 Quick Overview (Native hist only)",
+  "uid": "k6-quick-overview-native-only",
   "version": 1
 }

@@ -5,8 +5,6 @@ PROM_RW_URL    ?= http://localhost:9090/api/v1/write
 PROJECT   ?= sample
 SCRIPT    ?= smoke.ts
 UI_SCRIPT ?= ui-smoke.ts
-VUS       ?= 10
-DURATION  ?= 30s
 BASE_URL  ?= https://httpbin.org
 HEADLESS  ?= true
 EXTRA     ?=
@@ -24,8 +22,8 @@ stack-wipe:
 
 k6api:
 	$(DOCKER_COMPOSE) run --rm k6-api run \
-	  --vus $(VUS) --duration $(DURATION) \
 	  /projects/$(PROJECT)/k6/scripts/$(SCRIPT) \
+	  --summary-export /projects/$(PROJECT)/k6/results/summary.json \
 	  --env BASE_URL=$(BASE_URL) \
 	  $(EXTRA)
 
@@ -42,7 +40,6 @@ k6api-local:
 	K6_OUT=experimental-prometheus-rw \
 	K6_PROMETHEUS_RW_SERVER_URL=$(PROM_RW_URL) \
 	k6 run projects/$(PROJECT)/k6/scripts/$(SCRIPT) \
-	  --vus $(VUS) --duration $(DURATION) \
 	  --env BASE_URL=$(BASE_URL) \
 	  $(EXTRA)
 
@@ -57,10 +54,10 @@ k6ui-local:
 	  $(EXTRA)
 
 k6api-smoke:
-	$(MAKE) k6api VUS=5 DURATION=15s EXTRA='--tag env=local --tag profile=smoke'
+	$(MAKE) k6api EXTRA='--tag env=local --tag profile=smoke'
 
 k6api-load:
-	$(MAKE) k6api VUS=50 DURATION=2m EXTRA='--tag env=local --tag profile=load'
+	$(MAKE) k6api EXTRA='--tag env=local --tag profile=load'
 
 k6ui-smoke:
 	$(MAKE) k6ui HEADLESS=true BASE_URL=https://test.k6.io EXTRA='--tag env=local --tag kind=browser --tag profile=smoke'
