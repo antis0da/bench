@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["projects/**/*.ts", "eslint.config.mjs"]
+}

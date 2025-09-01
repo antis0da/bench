@@ -1,8 +1,10 @@
+// eslint.config.mjs
 import js from "@eslint/js";
-import unicorn from "eslint-plugin-unicorn";
 import globals from "globals";
+import unicorn from "eslint-plugin-unicorn";
 import eslintConfigPrettier from "eslint-config-prettier";
 
+import tseslint from "typescript-eslint";
 import jsonc from "eslint-plugin-jsonc";
 import jsoncParser from "jsonc-eslint-parser";
 import yml from "eslint-plugin-yml";
@@ -48,10 +50,14 @@ export default [
     },
   },
   {
-    files: ["projects/**/k6/scripts/**/*.js"],
+    files: ["**/*.ts"],
     languageOptions: {
-      ecmaVersion: "latest",
-      sourceType: "module",
+      parser: tseslint.parser,
+      parserOptions: {
+        ecmaVersion: "latest",
+        sourceType: "module",
+        project: ["./tsconfig.eslint.json"],
+      },
       globals: {
         ...globals.es2024,
         __ENV: "readonly",
@@ -60,7 +66,9 @@ export default [
         open: "readonly",
       },
     },
+    plugins: { unicorn },
     rules: {
+      ...tseslint.configs.recommended.rules,
       "unicorn/filename-case": ["error", { case: "kebabCase" }],
     },
   },
@@ -68,20 +76,13 @@ export default [
     files: ["**/*.json", "**/*.jsonc", "**/*.json5"],
     languageOptions: { parser: jsoncParser },
     plugins: { jsonc },
-    rules: {
-      ...jsonc.configs["recommended-with-json"].rules,
-    },
+    rules: { ...jsonc.configs["recommended-with-json"].rules },
   },
   {
-    files: ["**/*.yml", "**/*.yaml"],
+    files: ["**/*.{yml,yaml}"],
     languageOptions: { parser: yamlParser },
     plugins: { yml },
-    rules: {
-      ...yml.configs.recommended.rules,
-    },
+    rules: { ...yml.configs.recommended.rules },
   },
-  {
-    files: ["**/*.{js,mjs,cjs}"],
-    ...eslintConfigPrettier,
-  },
+  eslintConfigPrettier,
 ];

@@ -1,20 +1,21 @@
-# k6 Simple Stack — **Load + Browser** testing with Docker Compose & Makefile
+# k6 Simple Stack — Load + Browser testing with Docker Compose & Makefile
 
 Spin up **Prometheus + Grafana**, then run **k6** API tests and **k6/browser** UI tests either:
 
 - **containerized** (headless, great for CI), or
-- **locally** (headed Chromium you can _see_ on your desktop).
+- **locally** (headed Chromium you can _see_).
 
-Everything is one command away.
+This setup **honors scripted scenarios** by default (no `--vus/--duration` overrides). You **tweak behavior** via env knobs that your TypeScript test files read (e.g., `STAGE_MINS`, `RATE_BASE`, `UI_BASE_VUS`, …).
 
 ## 🧱 Project layout
 
-```shell
+```text
 .
 ├─ docker-compose.yml
 ├─ Makefile
 ├─ grafana/
-│  ├─ dashboards/k6-quick-overview.json
+│  ├─ dashboards/
+│  │  └─ k6-dashboard-native-only.json   # native histograms only
 │  └─ provisioning/
 │     ├─ dashboards/provider.yml
 │     └─ datasources/datasource.yml
@@ -24,201 +25,131 @@ Everything is one command away.
    └─ sample/
       └─ k6/
          ├─ scripts/
-         │  ├─ smoke.ts         # API/http smoke
-         │  └─ ui-smoke.ts      # k6/browser smoke
-         ├─ results/            # k6 --summary-export target
-         └─ artifacts/          # screenshots on fail, etc.
+         │  ├─ api-chaos.ts          # multi-scenario: baseline + spike + error bursts
+         │  ├─ api-soak.ts           # step-up → recover → stabilize
+         │  ├─ smoke.ts              # API/http smoke
+         │  ├─ ui-ramp-journey.ts    # browser: ramping-vus journey
+         │  └─ ui-smoke.ts           # browser smoke
+         ├─ results/                 # k6 --summary-export output
+         └─ artifacts/               # screenshots on fail, etc.
 ```
 
 ## ✅ Prerequisites
 
 - Docker & Docker Compose plugin
 - `make`
-- (optional, for headed UI runs) Local k6 ≥ 0.52 with browser support
-  - macOS (Homebrew): brew install k6 or brew upgrade k6
+- (optional, for **headed** UI runs) Local k6 ≥ 0.52 with browser support
+  - macOS (Homebrew): `brew install k6` or `brew upgrade k6`
 
-## 🚀 Quick start
+## 🚀 Start the stack (Prometheus + Grafana)
 
-### Start the stack (Prometheus + Grafana):
-
-```shell
+```bash
 make stack-up
-make k6api PROJECT=sample SCRIPT=smoketts VUS=20 DURATION=1m BASE_URL=https://httpbin.org EXTRA='--tag env=local --tag service=demo'
-make k6ui  PROJECT=sample BASE_URL=https://test.k6.io EXTRA='--tag env=local --tag kind=browser'
-make k6ui-local PROJECT=sample BASE_URL=https://test.k6.io EXTRA='--tag env=local --tag kind=browser'
+# Grafana:    http://localhost:3000  (admin / admin)
+# Prometheus: http://localhost:9090
 ```
 
-### API test (containerized, headless):
+## ▶️ Run tests — containerized (recommended first)
 
-```shell
-make k6api PROJECT=sample SCRIPT=smoke.ts VUS=20 DURATION=1m \
-  BASE_URL=https://httpbin.org \
-  EXTRA='--tag env=local --tag service=demo'
+These respect the scenarios defined **inside your TS scripts**.
+
+```bash
+# API test
+make k6api PROJECT=sample SCRIPT=api-chaos.ts BASE_URL=https://httpbin.org
+
+# Browser test (headless in container)
+make k6ui PROJECT=sample UI_SCRIPT=ui-ramp-journey.ts BASE_URL=https://test.k6.io HEADLESS=true
 ```
 
-### Browser test (containerized, headless):
+### Tweaking authored scenarios (no CLI overrides)
 
-```shell
-make k6ui PROJECT=sample \
-  BASE_URL=https://test.k6.io \
-  EXTRA='--tag env=local --tag kind=browser'
+Pass env knobs that your TS files read via `__ENV` (the Makefile forwards them as `--env`):
+
+- **api-chaos.ts**
+  - `STAGE_MINS` — baseline duration (minutes)
+  - `RATE_BASE`, `VUS_BASE`, `MAX_VUS_BASE`
+  - `RATE_SPIKE_START/MID/PEAK/END`, `VUS_SPIKE`, `MAX_VUS_SPIKE`
+  - `RATE_ERR`, `VUS_ERR`, `MAX_VUS_ERR`
+- **api-soak.ts**
+  - `START`, `VUS`, `MAX_VUS` (executor preallocation), stages are in the file
+- **ui-\*.ts**
+  - `UI_BASE_VUS`, `UI_SPIKE_VUS`
+
+**Examples**
+
+```bash
+# Longer baseline, gentler rate, stronger spike — still the same multi-scenario plan
+make k6api SCRIPT=api-chaos.ts BASE_URL=https://httpbin.org     STAGE_MINS=12 RATE_BASE=20 RATE_SPIKE_PEAK=320
+
+# Browser: ramp journey with more load
+make k6ui UI_SCRIPT=ui-ramp-journey.ts BASE_URL=https://test.k6.io UI_BASE_VUS=3
 ```
 
-### Browser test (headed, local k6 you can see):
+## 🖥️ Local runs (headed k6 on your machine)
 
-```shell
-make k6ui-local PROJECT=sample BASE_URL=https://test.k6.io \
-  EXTRA='--tag env=local --tag kind=browser'
+Local targets already mirror the Prometheus remote-write flags used in Compose (native histograms, stale markers, 1s push).
+
+```bash
+make k6api-local  PROJECT=sample SCRIPT=api-soak.ts BASE_URL=https://httpbin.org
+make k6ui-local   PROJECT=sample UI_SCRIPT=ui-ramp-journey.ts BASE_URL=https://test.k6.io
 ```
 
-### Tear down / reset
+## 🐳 Direct Docker (no Compose)
 
-```shell
-make stack-down   # stop containers
-make stack-wipe   # stop + remove named volumes
+One-off containers with `/projects` bind-mounted.
+
+```bash
+make k6api-direct PROJECT=sample SCRIPT=api-chaos.ts BASE_URL=https://httpbin.org
+make k6ui-direct  PROJECT=sample UI_SCRIPT=ui-ramp-journey.ts BASE_URL=https://test.k6.io
 ```
 
-## 🧰 Make targets (cheat sheet)
+## 📊 Grafana — native histograms only
 
-Add these to .PHONY:
+Import the “**K6 – Quick Overview (Native hist only)**” dashboard and set time range to **Last 30m**.
 
-```makefile
-.PHONY: stack-up stack-down stack-wipe k6api k6ui k6api-local k6ui-local k6api-smoke k6api-load k6ui-smoke new-project k6api-direct k6ui-direct
-```
+- HTTP p95: `histogram_quantile(0.95, sum(rate(k6_http_req_duration_seconds[15s])))`
+- RPS: `increase(k6_http_reqs_total[15s]) / 15`
+- VUs: `max_over_time(k6_vus[15s])`
+- Browser LCP/TTFB/CLS: `k6_browser_web_vital_lcp_seconds`, `..._ttfb_seconds`, `..._cls_score`
+- Custom Trend example: `k6_sim_db_latency_ms`
 
-### Stack
-
-```shell
-# start Prometheus + Grafana
-make stack-up
-# stop stack
-make stack-down
-# stop + remove named volumes (full reset)
-make stack-wipe
-```
-
-### Containerized runs (CI-friendly)
-
-```shell
-# API test (uses k6-api service)
-make k6api
-# Browser test, headless (uses k6-browser)
-make k6ui
-```
-
-### Flags you can pass:
-
-```shell
-PROJECT (default sample)
-SCRIPT (default smoke.ts)
-VUS (default 10)
-DURATION (default 30s)
-BASE_URL (API/UI)
-HEADLESS=true|false (applies to k6ui; default true)
-EXTRA='--tag env=local --tag foo=bar ...' (freeform k6 flags)
-```
-
-### Local (headed) runs — you'll see a real Chromium window
-
-```shell
-make k6ui-local PROJECT=sample BASE_URL=https://test.k6.io
-make k6api-local PROJECT=sample SCRIPT=smoke.ts BASE_URL=https://httpbin.org
-```
-
-### Handy presets
-
-- `make k6api-smoke` - `VUS=5 DURATION=15s`, tags `profile=smoke`
-- `make k6api-load` - `VUS=50 DURATION=2m`, tags `profile=load`
-- `make k6ui-smoke` – quick UI smoke against `https://test.k6.io`
-
-### Scaffold a new project
-
-```shell
-# creates projects/myproj/k6/{scripts,results,artifacts} and copies sample scripts
-make new-project NAME=myproj
-```
-
-### Raw docker (optional)
-
-```shell
-make k6api-direct
-make k6ui-direct
-```
-
-## 🧪 Examples
-
-### API load (containerized)
-
-```shell
-make k6api PROJECT=sample SCRIPT=smoke.ts VUS=30 DURATION=90s \
-BASE_URL=https://httpbin.org \
-EXTRA='--tag env=local --tag service=demo --tag profile=load'
-```
-
-### Browser smoke (containerized, headless)
-
-```shell
-make k6ui PROJECT=sample \
-BASE_URL=https://test.k6.io \
-EXTRA='--tag env=local --tag kind=browser --tag profile=smoke'
-# Artifacts: projects/sample/k6/artifacts
-# Summary  : projects/sample/k6/results/ui-smoke.json
-```
-
-### Browser (headed, local)
-
-```shell
-make k6ui-local PROJECT=sample \
-BASE_URL=https://test.k6.io \
-EXTRA='--tag env=local --tag kind=browser'
-```
-
-## 📊 Grafana
-
-Dashboard “K6 – Quick Overview” has HTTP p95, RPS, VUs, and LCP/CLS/TTFB p90.
+You can download the dashboard JSON we ship with this repo (or use your own variant).
 
 ## 🧩 Notes & conventions
 
-- Tags syntax: k6 expects `--tag key=value` and repeat the flag for multiples:
-
-```shell
-EXTRA='--tag env=local --tag kind=browser'
-```
-
-- Scenarios vs global flags: if a script defines `options.scenarios` (e.g., `ui-smoke.ts`), don't pass `--vus/--duration`; let the script control pacing.
-- Artifacts & summary:
-  - Screenshots on failure -> `projects/<proj>/k6/artifacts`
-  - JSON summary export -> `projects/<proj>/k6/results/*.json`
-- Prometheus remote-write:
-  - In Compose, runners are prewired to `http://prometheus:9090/api/v1/write`.
-  - For local headed runs, we point to host: `http://localhost:9090/api/v1/write`.
+- **Do not pass** `--vus/--duration` when your script defines `options.scenarios`; it replaces your scripted plan with a single default scenario.
+- Tags syntax (repeatable): `--tag key=value`, e.g. `EXTRA='--tag env=local --tag kind=browser'`.
+- Artifacts & summaries:
+  - Screenshots on failure → `projects/<proj>/k6/artifacts`
+  - JSON summaries → `projects/<proj>/k6/results/*.json`
 
 ## 🩹 Troubleshooting
 
-### "permission denied" on `./data/...`
+- **No data in Grafana**: keep the dashboard on _Last 30m_ and run for ≥ 60–120s; explore queries like
+  - `increase(k6_http_reqs_total[15s]) / 15`
+  - `histogram_quantile(0.95, sum(rate(k6_http_req_duration_seconds[15s])))`
+- **Threshold exits (code 99)**: our scripts use `abortOnFail:false`, so runs complete but exit 99 if SLOs were missed. While exploring charts you can add `EXTRA='--no-thresholds'`.
+- **Top-level `gracefulStop` warning**: move it inside each scenario’s executor block.
 
-We use named volumes for Prometheus/Grafana to avoid host permission issues. If you still have old bind mounts, switch to the provided Compose file or run:
+## 🧪 Scaffold a new project
 
-```shell
-make stack-wipe
+```bash
+make new-project NAME=myproj
+# copies TS templates into projects/myproj/k6/scripts
 ```
 
-### No metrics in Grafana
+## 💚 direnv & .env usage (optional, makes commands shorter)
 
-- Ensure k6 is pushing (we use `experimental-prometheus-rw`).
-- Confirm the remote-write URL:
-  - Containerized: `http://prometheus:9090/api/v1/write` (service DNS)
-  - Local headed: `http://localhost:9090/api/v1/write`
-- Check Grafana time range (e.g., "Last 15m").
+- **direnv** is a small tool that automatically loads/unloads environment variables when you `cd` into a directory.
+- An **`.envrc`** file (at the repo root) is a tiny shell script that direnv executes. Ours loads your `.env` and exports a few defaults.
+- Workflow:
+  1. Install direnv (macOS: `brew install direnv`), hook it into your shell per its post-install message.
+  2. Put your favorite tweaks in `.env` (we include a `.env.example`).
+  3. Run `direnv allow` once in the repo. Now every time you `cd` here, vars are loaded.
 
-### Linux: `host.docker.internal` not found
+With that, you can run super-short commands like:
 
-We don't use it in Compose; we use `prometheus` service name. For local headed runs, use `http://localhost:9090/api/v1/write`.
-
-### "Failed to connect to the `bus...` `/run/dbus...`" when `HEADLESS=false` in Docker
-
-That's expected: the stock k6 browser image is optimized for headless. To see a window, run locally (headed) with `make k6ui-local`.
-
-### UI test exits instantly with 0s Web Vitals
-
-Usually means the browser never navigated. Check `BASE_URL`, network access, or selectors.
+```bash
+make k6api SCRIPT=api-chaos.ts
+make k6ui  UI_SCRIPT=ui-ramp-journey.ts
+```
