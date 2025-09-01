@@ -8,7 +8,6 @@ export const options: Options = {
       executor: "constant-vus",
       vus: Number(__ENV.UI_BASE_VUS || 2),
       duration: "6m",
-      // @ts-ignore
       options: { browser: { type: "chromium" } },
     },
     spike: {
@@ -34,8 +33,9 @@ export const options: Options = {
 export default async function () {
   const base = (__ENV.BASE_URL as string) || "https://test.k6.io";
   const page = await browser.newPage();
+  page.setDefaultNavigationTimeout(60_000);
   try {
-    await page.goto(base, { waitUntil: "networkidle" });
+    await page.goto(base, { waitUntil: "networkidle", timeout: 60_000 });
     sleep(0.25);
     // Simple interaction to vary timing
     const t = await page.title();

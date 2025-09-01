@@ -28,7 +28,7 @@ export default async function () {
   const page = await browser.newPage();
   try {
     // Do multiple navigations per iteration to generate more samples
-    for (let i = 0; i < 3; i++) {
+    for (let index = 0; index < 3; index++) {
       await page.goto(base, { waitUntil: "networkidle" });
       sleep(0.3 + Math.random() * 0.2);
       const title = await page.title();

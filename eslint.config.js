@@ -69,7 +69,8 @@ export default [
     plugins: { unicorn },
     rules: {
       ...tseslint.configs.recommended.rules,
-      "unicorn/filename-case": ["error", { case: "kebabCase" }],
+      ...unicorn.configs.recommended.rules,
+      "unicorn/no-anonymous-default-export": "off",
     },
   },
   {

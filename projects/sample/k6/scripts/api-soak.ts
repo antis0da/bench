@@ -32,9 +32,9 @@ export default function () {
   // Even distribution between cheap and costly endpoints
   const slow = Math.random() < 0.5;
   const path = slow ? "/delay/1" : "/anything";
-  const res = http.get(`${BASE}${path}`, {
+  const response = http.get(`${BASE}${path}`, {
     tags: { endpoint: slow ? "delay" : "anything" },
   });
-  check(res, { ok: (r) => r.status === 200 });
+  check(response, { ok: (r) => r.status === 200 });
   sleep(Math.random() * 0.2);
 }

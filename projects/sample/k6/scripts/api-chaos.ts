@@ -5,7 +5,7 @@ import { scenario } from "k6/execution";
 import type { Options } from "k6/options";
 
 // Custom Trend exported as native histogram via your env settings
-const dbLatency = new Trend("sim_db_latency_ms");
+const databaseLatency = new Trend("sim_db_latency_ms");
 
 // Tweakable via env
 const BASE = (__ENV.BASE_URL as string) || "https://httpbin.org";
@@ -58,14 +58,18 @@ export const options: Options = {
 function pick<T>(xs: Array<[T, number]>): T {
   const total = xs.reduce((a, [, w]) => a + w, 0);
   let r = Math.random() * total;
-  for (const [val, weight] of xs) {
+  for (const [value, weight] of xs) {
     r -= weight;
-    if (r <= 0) return val;
+    if (r <= 0) return value;
   }
-  return xs[xs.length - 1][0];
+  const last = xs.at(-1);
+  if (!last) {
+    throw new Error("xs is empty");
+  }
+  return last[0];
 }
 
-function sampleDbLatencyMs(): number {
+function sampleDatabaseLatencyMs(): number {
   const r = Math.random();
   if (r < 0.7) return 8 + Math.random() * 20; // fast mode
   if (r < 0.95) return 120 + Math.random() * 300; // medium
@@ -120,11 +124,11 @@ export default function (): void {
     }
   }
 
-  const res: Response = http.get(url, { tags });
-  check(res, { "status<500": (r) => r.status < 500 });
+  const response: Response = http.get(url, { tags });
+  check(response, { "status<500": (r) => r.status < 500 });
 
   // Simulated DB latency as separate Trend (native histogram via env)
-  dbLatency.add(sampleDbLatencyMs(), tags);
+  databaseLatency.add(sampleDatabaseLatencyMs(), tags);
 
   sleep(Math.random() * 0.2);
 }

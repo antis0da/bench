@@ -12,7 +12,7 @@ export const options: Options = {
 const BASE: string = (__ENV.BASE_URL as string) || "https://httpbin.org";
 
 export default function (): void {
-  const res: Response = http.get(`${BASE}/status/200`);
-  check(res, { "status is 200": (r) => r.status === 200 });
+  const response: Response = http.get(`${BASE}/status/200`);
+  check(response, { "status is 200": (r) => r.status === 200 });
   sleep(0.2);
 }
